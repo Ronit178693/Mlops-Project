@@ -47,13 +47,8 @@ you.
    and are flagged.
 3. **Do not copy code from another group.** The tool compares every file
    across all 263 repositories and lists identical files to the faculty.
-4. **AI assistants (ChatGPT, Gemini, Claude, Copilot)** may be used like a
-   tutor: to explain an error or an idea. They cannot do this project for
-   you. Most marks come from **numbers that only exist after you run code on
-   your own data** (your data's hash, your MLflow run ids, your holdout
-   score, your CI run), and in the viva you will be asked to explain and
-   change your own code live. Code you cannot explain earns an oral mark of 0.
-5. **Never open `train.csv` in Excel and save it.** Excel changes the file,
+
+4. **Never open `train.csv` in Excel and save it.** Excel changes the file,
    its hash stops matching, and the tool marks your data as "not yours". If
    that happens, extract the original file from your zip again.
 
