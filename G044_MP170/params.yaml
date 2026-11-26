@@ -1,0 +1,53 @@
+# All settings for the MP170 pipeline. Code reads this file with yaml.safe_load.
+
+paths:
+  train: data/train.csv
+  later: data/later.csv
+  holdout: data/holdout_features.csv
+  model: models/model.joblib
+
+random_seed: 42
+
+# Column roles
+target: units_sold
+numeric_features:
+  - flu_cases_reported
+  - temp_c
+  - nearby_clinics
+  - discount_pct
+  - stock_lines
+  - distance_to_hospital_km
+categorical_features:
+  - shop_type
+  - locality
+
+# The real category levels (the clean spellings used in later.csv)
+category_levels:
+  shop_type: [chain, independent, hospital_store]
+  locality: [Old Town, New Town, Cantonment]
+
+# Cleaning rules
+cleaning:
+  leak_min_corr: 0.95                       # a column missing from the holdout and this close to the target is a leak
+  sentinel_values: [-1, -99, -999, 999, 9999]  # numbers typed instead of leaving a blank
+  sentinel_min_count: 5                     # only treat it as a sentinel if repeated this often
+                                            # (so one real stock_lines of 999 is left alone)
+
+# MLflow
+tracking_uri: sqlite:///mlflow.db
+experiment_name: mp170-pharmacy-sales
+registered_model_name: mp170-pharmacy-model
+champion_alias: champion
+cv_folds: 5
+
+# One MLflow run per model setting
+models:
+  - name: ridge
+    type: Ridge
+    params: {alpha: 1.0}
+  - name: random_forest
+    type: RandomForestRegressor
+    params: {n_estimators: 300, max_depth: 12, min_samples_leaf: 2}
+  - name: gradient_boosting
+    type: GradientBoostingRegressor
+    params: {n_estimators: 300, learning_rate: 0.05, max_depth: 3}
