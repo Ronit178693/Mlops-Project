@@ -1,0 +1,18 @@
+# Keep the image small: only requirements.txt, app/ and models/ are needed.
+.git
+.github
+.venv
+venv
+__pycache__
+*.pyc
+.pytest_cache
+data
+.dvc
+mlruns
+mlartifacts
+mlflow.db
+tests
+k8s
+predictions
+reports
+*.md

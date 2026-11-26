@@ -1,0 +1,12 @@
+# One stable address for the 2 API Pods. Port 80 on the Service -> 8000 in the container.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mp170-svc
+spec:
+  selector:
+    app: mp170-api              # same label as the Pods in deployment.yaml
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8000

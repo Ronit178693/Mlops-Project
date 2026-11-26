@@ -1,0 +1,30 @@
+# Runs the tests on every push. Written by hand (not with yaml.safe_dump,
+# which would turn the key "on" into "true").
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: G044_MP170   # the project lives in this folder of the repo
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: G044_MP170/requirements.txt
+
+      - name: Install requirements
+        run: pip install -r requirements.txt
+
+      - name: Run pytest
+        run: pytest -v

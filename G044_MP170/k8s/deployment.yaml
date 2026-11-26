@@ -1,0 +1,46 @@
+# Runs 2 copies (Pods) of the MP170 API container.
+# Apply with:  kubectl apply -f k8s/
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mp170-api
+  labels:
+    app: mp170-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: mp170-api            # must match the Pod labels below
+  template:
+    metadata:
+      labels:
+        app: mp170-api          # the Service finds the Pods by this label
+    spec:
+      containers:
+        - name: mp170-api
+          image: mp170-api:1.0
+          imagePullPolicy: IfNotPresent   # use the locally built image
+          ports:
+            - containerPort: 8000
+          # Readiness: send traffic to the Pod only once /health answers
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          # Liveness: restart the container if /health stops answering.
+          # It waits LONGER than readiness, so a slow start is not killed.
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
