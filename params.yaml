@@ -5,6 +5,8 @@ paths:
   later: data/later.csv
   holdout: data/holdout_features.csv
   model: models/model.joblib
+  findings: reports/findings.yaml
+  predictions: predictions/holdout_predictions.csv
 
 random_seed: 42
 
@@ -32,6 +34,21 @@ cleaning:
   sentinel_values: [-1, -99, -999, 999, 9999]  # numbers typed instead of leaving a blank
   sentinel_min_count: 5                     # only treat it as a sentinel if repeated this often
                                             # (so one real stock_lines of 999 is left alone)
+
+# Thresholds for the seven data checks (src/pharmacy/checks.py)
+checks:
+  group_column: locality
+  unit_factors: [10, 12, 60, 100, 1000]   # the usual unit conversions
+  unit_ratio_tolerance: 0.15              # group median within 15% of an exact factor
+  stuck_min_days: 7                       # same value on every row for 7+ days
+  typo_gap_ratio: 1.5                     # top cluster 1.5x above the next value...
+  typo_max_share: 0.05                    # ...and at most 5% of the rows
+
+# Monitoring and retraining (src/pharmacy/monitor.py)
+monitoring:
+  psi_bins: 10
+  retrain_fraction: 0.7                   # first 70% of later.csv (by date) joins v2's training data
+  promote_min_improvement: 0.05           # promote v2 only if its MAE is 5%+ lower
 
 # MLflow
 tracking_uri: sqlite:///mlflow.db

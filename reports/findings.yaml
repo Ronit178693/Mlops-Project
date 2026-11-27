@@ -1,0 +1,53 @@
+group_id: G044
+problem_id: MP170
+data_issues:
+  leaking_column:
+    present: true
+    column: units_billed_in_gst_return
+  unit_mixup:
+    present: false
+    column: null
+    group_value: null
+    factor: null
+  sentinel_value:
+    present: true
+    column: temp_c
+    value: 9999
+    count: 41
+  duplicate_rows:
+    present: true
+    count: 34
+  stuck_sensor:
+    present: false
+    column: null
+    start_date: null
+    end_date: null
+  target_typos:
+    present: false
+    count: null
+  spelling_variants:
+    present: true
+    column: shop_type
+    true_levels: 3
+tracking:
+  experiment_name: mp170-pharmacy-sales
+  best_run_id: 73b0feb3790c4f9b92632f0e9b4cf7f8
+  registered_model_name: mp170-pharmacy-model
+  champion_version: 2
+monitoring:
+  psi:
+    flu_cases_reported: 0.0387
+    temp_c: 0.0226
+    nearby_clinics: 0.0523
+    discount_pct: 0.0454
+    stock_lines: 0.047
+    distance_to_hospital_km: 6.6404
+  most_drifted_feature: distance_to_hospital_km
+  mae_by_group:
+    Old Town: 42.6689
+    New Town: 88.9814
+    Cantonment: 33.6669
+  worst_served_group: New Town
+  mae_v1_on_check: 48.947
+  mae_v2_on_check: 41.5385
+  decision: promote

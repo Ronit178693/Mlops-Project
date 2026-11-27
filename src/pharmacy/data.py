@@ -64,12 +64,15 @@ def find_leaking_columns(df, holdout_columns, target, min_corr):
     """Columns that are missing from the holdout AND almost equal to the target.
 
     Such a column is only filled in after the day is over, so we can't use it.
+    We use rank (Spearman) correlation: a few huge typo values in the target
+    can't hide the leak, because only the ORDER of the values matters.
     """
     leaks = []
     for col in df.columns:
         if col == target or col in holdout_columns:
             continue
-        if pd.api.types.is_numeric_dtype(df[col]) and df[col].corr(df[target]) >= min_corr:
+        if (pd.api.types.is_numeric_dtype(df[col])
+                and df[col].corr(df[target], method="spearman") >= min_corr):
             leaks.append(col)
     return leaks
 
