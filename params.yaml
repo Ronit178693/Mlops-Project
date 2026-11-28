@@ -1,9 +1,9 @@
 # All settings for the MP170 pipeline. Code reads this file with yaml.safe_load.
 
 paths:
-  train: data/train.csv
-  later: data/later.csv
-  holdout: data/holdout_features.csv
+  train: data/raw/train.csv
+  later: data/raw/later.csv
+  holdout: data/raw/holdout_features.csv
   model: models/model.joblib
   findings: reports/findings.yaml
   predictions: predictions/holdout_predictions.csv
