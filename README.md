@@ -59,7 +59,7 @@ All numbers are computed by the code in `src/`; see `reports/findings.yaml`.
 
 ```bash
 python -m venv .venv
-.venv/Scripts/activate            # Windows (use: source .venv/bin/activate on Linux/Mac)
+.venv/Scripts/Activate.ps1        # PowerShell (use: source .venv/bin/activate on Linux/Mac)
 pip install -r requirements.txt
 pip install dvc==3.67.1           # only needed to fetch the data (see below)
 ```
@@ -72,7 +72,7 @@ zip in `data/raw/` (or run `dvc pull` if a DVC remote is configured). Never open
 **Pipeline** (run from the project root, with `src/` on the Python path):
 
 ```bash
-export PYTHONPATH=src              # Windows cmd: set PYTHONPATH=src
+export PYTHONPATH=src              # PowerShell: $env:PYTHONPATH = 'src'; cmd: set PYTHONPATH=src
 python -m pharmacy.checks          # the seven data checks -> reports/findings.yaml
 python -m pharmacy.train           # v1: 3 MLflow runs, register version 1 as @champion
 python -m pharmacy.monitor         # drift, v2, promotion rule, holdout predictions
