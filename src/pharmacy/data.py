@@ -26,8 +26,8 @@ def feature_columns(params=None):
 # Spelling variants
 # ---------------------------------------------------------------------------
 def _simplify(text):
-    """'  Hospital Store ' -> 'hospital_store',  'hos.' -> 'hos'."""
-    return str(text).strip().lower().replace(" ", "_").rstrip(".")
+    """'  Hospital  Store ' -> 'hospital_store',  'hos.' -> 'hos'."""
+    return "_".join(str(text).lower().split()).rstrip(".")
 
 
 def normalize_category(value, levels):

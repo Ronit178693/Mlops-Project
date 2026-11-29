@@ -35,6 +35,7 @@ def make_raw(n=12):
 def test_normalize_category_maps_messy_spellings():
     levels = PARAMS["category_levels"]["shop_type"]
     assert normalize_category(" Hospital Store ", levels) == "hospital_store"
+    assert normalize_category("Hospital\t Store", levels) == "hospital_store"
     assert normalize_category("HOSPITAL_STORE", levels) == "hospital_store"
     assert normalize_category("cha.", levels) == "chain"
     assert normalize_category("ind.", levels) == "independent"
