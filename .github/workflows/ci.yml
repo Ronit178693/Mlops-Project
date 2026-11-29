@@ -6,6 +6,13 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -25,3 +32,72 @@ jobs:
 
       - name: Run pytest
         run: pytest -v
+
+  docker-smoke:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t mp170-api:1.0 .
+
+      - name: Run Docker container
+        run: docker run -d --name api -p 8000:8000 mp170-api:1.0
+
+      - name: Poll health endpoint
+        run: |
+          for i in {1..30}; do
+            status=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/health || true)
+            if [ "$status" = "200" ]; then
+              echo "Health check succeeded on attempt $i"
+              break
+            fi
+            echo "Attempt $i: waiting for health endpoint (status $status)..."
+            sleep 2
+          done
+          final_status=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/health || true)
+          if [ "$final_status" != "200" ]; then
+            echo "Health check failed after 30 attempts with status: $final_status"
+            exit 1
+          fi
+
+      - name: Smoke test predict endpoint
+        run: |
+          # 1. Valid prediction (assert HTTP 200 and 'prediction' in body)
+          RESPONSE=$(curl -s -w "\n%{http_code}" -X POST http://localhost:8000/predict \
+            -H "Content-Type: application/json" \
+            -d '{"flu_cases_reported": 120, "temp_c": 10.5, "nearby_clinics": 5, "discount_pct": 10.0, "stock_lines": 1500, "distance_to_hospital_km": 3.2, "shop_type": "chain", "locality": "Old Town"}')
+          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | sed '$d')
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "Expected 200 for valid prediction, got $HTTP_CODE: $BODY"
+            exit 1
+          fi
+          if [[ "$BODY" != *"prediction"* ]]; then
+            echo "Expected body to contain 'prediction', got: $BODY"
+            exit 1
+          fi
+
+          # 2. distance_to_hospital_km 25 (assert HTTP 422)
+          HTTP_CODE_DIST=$(curl -s -o /dev/null -w "%{http_code}" -X POST http://localhost:8000/predict \
+            -H "Content-Type: application/json" \
+            -d '{"flu_cases_reported": 120, "temp_c": 10.5, "nearby_clinics": 5, "discount_pct": 10.0, "stock_lines": 1500, "distance_to_hospital_km": 25, "shop_type": "chain", "locality": "Old Town"}')
+          if [ "$HTTP_CODE_DIST" != "422" ]; then
+            echo "Expected 422 for distance_to_hospital_km 25, got $HTTP_CODE_DIST"
+            exit 1
+          fi
+
+          # 3. temp_c 2 (assert HTTP 422)
+          HTTP_CODE_TEMP=$(curl -s -o /dev/null -w "%{http_code}" -X POST http://localhost:8000/predict \
+            -H "Content-Type: application/json" \
+            -d '{"flu_cases_reported": 120, "temp_c": 2, "nearby_clinics": 5, "discount_pct": 10.0, "stock_lines": 1500, "distance_to_hospital_km": 3.2, "shop_type": "chain", "locality": "Old Town"}')
+          if [ "$HTTP_CODE_TEMP" != "422" ]; then
+            echo "Expected 422 for temp_c 2, got $HTTP_CODE_TEMP"
+            exit 1
+          fi
+
+      - name: Print container logs
+        if: always()
+        run: docker logs api
