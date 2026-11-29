@@ -52,5 +52,6 @@ def test_pipeline_handles_missing_and_unknown_values():
 
 def test_data_sha256_matches_hashlib(tmp_path):
     f = tmp_path / "train.csv"
-    f.write_bytes(b"a,b\n1,2\n")
-    assert data_sha256(f) == hashlib.sha256(b"a,b\n1,2\n").hexdigest()
+    content = b"a,b\n1,2\n" * 150_000  # crosses the reader's 1 MiB chunk boundary
+    f.write_bytes(content)
+    assert data_sha256(f) == hashlib.sha256(content).hexdigest()
