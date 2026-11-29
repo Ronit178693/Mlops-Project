@@ -100,3 +100,67 @@ docker build -t mp170-api:1.0 .
 docker run -p 8000:8000 mp170-api:1.0
 kubectl apply -f k8s/
 ```
+
+## Results at a glance
+
+### Population Stability Index (PSI) per Column
+
+| Column | PSI | Status |
+|---|---|---|
+| `flu_cases_reported` | 0.0387 | Stable (< 0.10) |
+| `temp_c` | 0.0226 | Stable (< 0.10) |
+| `nearby_clinics` | 0.0523 | Stable (< 0.10) |
+| `discount_pct` | 0.0454 | Stable (< 0.10) |
+| `stock_lines` | 0.047 | Stable (< 0.10) |
+| `distance_to_hospital_km` | 6.6404 | Significant Drift (> 0.25, most drifted) |
+
+### Mean Absolute Error (MAE) by Locality
+
+| Locality | MAE (units) | Note |
+|---|---|---|
+| Old Town | 42.6689 | Stable performance |
+| New Town | 88.9814 | Worst-served group |
+| Cantonment | 33.6669 | Best performance |
+
+### Model Retraining Comparison & Decision
+
+| Metric / Setting | Value |
+|---|---|
+| v1 MAE on check set | 48.947 |
+| v2 MAE on check set | 41.5385 |
+| Relative MAE improvement | 15.14% (threshold: $\ge 5\%$) |
+| Decision | `promote` (champion version 2) |
+
+## API example
+
+```bash
+curl -X POST http://localhost:8000/predict \
+  -H "Content-Type: application/json" \
+  -d '{
+    "flu_cases_reported": 120,
+    "temp_c": 10.5,
+    "nearby_clinics": 5,
+    "discount_pct": 10.0,
+    "stock_lines": 1500,
+    "distance_to_hospital_km": 3.2,
+    "shop_type": "chain",
+    "locality": "Old Town"
+  }'
+```
+
+Response:
+```json
+{
+  "prediction": 459.8
+}
+```
+
+## Documentation
+
+- [Architecture Guide](docs/ARCHITECTURE.md)
+- [Model Card](docs/MODEL_CARD.md)
+- [API Reference](docs/API.md)
+- [Monitoring & Operations Runbook](docs/MONITORING_RUNBOOK.md)
+
+![CI](https://github.com/Ronit178693/Mlops-Project/actions/workflows/ci.yml/badge.svg)
+
