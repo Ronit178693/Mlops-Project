@@ -129,3 +129,93 @@ def test_predict_with_real_model(client):
     response = client.post("/predict", json=VALID)
     assert response.status_code == 200
     assert response.json()["prediction"] >= 0
+
+
+def test_predict_rejects_inf_and_nan(client, fake_model):
+    inf_body = json.dumps({**VALID, "temp_c": float("inf")})
+    res_inf = client.post(
+        "/predict",
+        content=inf_body,
+        headers={"content-type": "application/json"},
+    )
+    assert res_inf.status_code == 422
+
+    nan_body = json.dumps({**VALID, "temp_c": float("nan")})
+    res_nan = client.post(
+        "/predict",
+        content=nan_body,
+        headers={"content-type": "application/json"},
+    )
+    assert res_nan.status_code == 422
+
+
+def test_request_id_header(client, fake_model):
+    res = client.post("/predict", json=VALID)
+    assert res.status_code == 200
+    assert "X-Request-ID" in res.headers
+    assert len(res.headers["X-Request-ID"]) > 0
+
+    custom_id = "test-custom-id-987"
+    res_custom = client.post("/predict", json=VALID, headers={"X-Request-ID": custom_id})
+    assert res_custom.status_code == 200
+    assert res_custom.headers.get("X-Request-ID") == custom_id
+
+
+def test_validation_error_logs_single_warning_without_field_values(client, fake_model):
+    lines = []
+
+    class ListHandler(logging.Handler):
+        def emit(self, record):
+            lines.append(self.format(record))
+
+    handler = ListHandler()
+    handler.setFormatter(JsonFormatter())
+    logger.addHandler(handler)
+    try:
+        bad_val = 1.0
+        response = client.post("/predict", json={**VALID, "temp_c": bad_val})
+    finally:
+        logger.removeHandler(handler)
+
+    assert response.status_code == 422
+    assert len(lines) == 1
+    entry = json.loads(lines[0])
+    assert entry["level"] == "WARNING"
+    assert entry["message"] == "validation_failed"
+    assert "temp_c" in entry.get("fields", [])
+    assert str(bad_val) not in lines[0]
+
+
+def test_model_exception_returns_500():
+    class BrokenModel:
+        def predict(self, df):
+            raise RuntimeError("forced model error")
+
+    broken_client = TestClient(app, raise_server_exceptions=False)
+    app.dependency_overrides[get_model] = lambda: BrokenModel()
+    try:
+        response = broken_client.post("/predict", json=VALID)
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 500
+    assert response.json() == {"detail": "internal error"}
+
+
+def test_health_includes_status_and_version(client):
+    response = client.get("/health")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "ok"
+    assert data["model_file_present"] is True
+    assert data.get("version") == app.version
+
+
+def test_model_info_endpoint(client, fake_model):
+    response = client.get("/model-info")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["model_class"] == "FakeModel"
+    assert "features" in data
+    assert data["app_version"] == app.version
+
