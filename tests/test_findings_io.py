@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 import yaml
 
-from pharmacy import load_params
-from pharmacy.findings import _merge, _plain, update_findings
+from src.pharmacy import load_params
+from src.pharmacy.findings import _merge, _plain, update_findings
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 

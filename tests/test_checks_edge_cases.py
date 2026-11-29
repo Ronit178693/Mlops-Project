@@ -3,15 +3,15 @@
 import numpy as np
 import pandas as pd
 
-from pharmacy.checks import (
+from src.pharmacy.checks import (
     check_duplicate_rows,
     check_sentinel_value,
     check_target_typos,
     check_unit_mixup,
     longest_run,
 )
-from pharmacy.data import find_leaking_columns, normalize_category, replace_sentinels
-from pharmacy.monitor import mae_by_locality, psi
+from src.pharmacy.data import find_leaking_columns, normalize_category, replace_sentinels
+from src.pharmacy.monitor import mae_by_locality, psi
 
 
 def test_longest_run_planted_and_edge_cases():

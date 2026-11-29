@@ -8,9 +8,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from pharmacy import load_params
-from pharmacy.data import feature_columns
-from pharmacy.train import register_champion, save_model, train_one_run
+from src.pharmacy import load_params
+from src.pharmacy.data import feature_columns
+from src.pharmacy.train import register_champion, save_model, train_one_run
 
 
 @pytest.fixture
