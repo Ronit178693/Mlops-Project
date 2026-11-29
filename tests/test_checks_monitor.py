@@ -2,10 +2,11 @@
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from pharmacy import load_params
 from pharmacy.checks import run_all_checks
-from pharmacy.monitor import psi
+from pharmacy.monitor import mae_by_locality, psi, should_promote
 
 PARAMS = load_params()
 FEATURES = PARAMS["numeric_features"] + PARAMS["categorical_features"]
@@ -71,3 +72,36 @@ def test_psi_is_zero_for_same_data_and_large_for_a_shift():
     assert psi(old, old) < 1e-9
     assert psi(old, rng.normal(5, 1, 1000)) < 0.1       # same distribution: stable
     assert psi(old, old + 3) > 0.25                     # shifted: big drift
+
+
+def test_psi_detects_drift_in_constant_and_binary_columns():
+    constant = np.full(100, 5.0)
+    assert psi(constant, constant) == 0
+    assert psi(constant, constant + 1) > 0.25
+    assert psi(constant, constant - 1) > 0.25
+
+    binary = np.array([0] * 50 + [1] * 50)
+    changed = np.array([0] * 90 + [1] * 10)
+    assert psi(binary, binary) == 0
+    assert psi(binary, changed) > 0.25
+
+
+def test_psi_requires_observations_in_both_datasets():
+    with pytest.raises(ValueError, match="non-missing"):
+        psi([1, 2], [np.nan])
+
+
+def test_mae_by_locality_checks_each_group():
+    later = pd.DataFrame({"locality": ["Old Town", "New Town", "Old Town"],
+                          "units_sold": [10, 20, 30]})
+    assert mae_by_locality(later, [8, 25, 26], "units_sold",
+                           ["Old Town", "New Town"]) == {"Old Town": 3.0, "New Town": 5.0}
+    with pytest.raises(ValueError, match="Cantonment"):
+        mae_by_locality(later, [8, 25, 26], "units_sold",
+                        ["Old Town", "New Town", "Cantonment"])
+
+
+def test_promotion_requires_five_percent_improvement():
+    assert should_promote(100, 95, 0.05)
+    assert not should_promote(100, 95.01, 0.05)
+    assert not should_promote(0, 0, 0.05)

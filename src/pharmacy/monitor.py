@@ -31,21 +31,57 @@ from pharmacy.train import data_sha256, save_model, train_one_run
 def psi(expected, actual, bins=10):
     """Population Stability Index of one column: training data vs new data.
 
-    The bin edges are the deciles of the TRAINING data, so each bin holds about
-    10% of the training rows. Then
+    The bin edges are the deciles of the TRAINING data when there are enough
+    distinct values. Constant and binary columns use bins that preserve their
+    distinct values. Then
         PSI = sum over bins of (new% - train%) * ln(new% / train%)
     Empty bins get a tiny 0.0001% so we never divide by 0 or take log(0).
     Rule of thumb: below 0.1 stable, 0.1 to 0.25 some drift, above 0.25 big drift.
     """
     expected = pd.Series(expected).dropna().to_numpy(dtype=float)
     actual = pd.Series(actual).dropna().to_numpy(dtype=float)
+    if not len(expected) or not len(actual):
+        raise ValueError("PSI needs non-missing values in both datasets")
     edges = np.unique(np.quantile(expected, np.linspace(0, 1, bins + 1)))
-    edges[0], edges[-1] = -np.inf, np.inf        # new values outside the old range still count
-    train_pct = np.histogram(expected, edges)[0] / len(expected)
-    new_pct = np.histogram(actual, edges)[0] / len(actual)
+    if len(edges) == 1:
+        # A constant training column has no quantile bins. Keep its exact value
+        # separate so changes in either direction still register as drift.
+        value = edges[0]
+        train_pct = np.array([0.0, 1.0, 0.0])
+        new_pct = np.array([(actual < value).mean(), (actual == value).mean(),
+                            (actual > value).mean()])
+    else:
+        if len(edges) == 2:
+            # A binary column collapses to two quantiles; one wide bin would
+            # hide a change in the proportion of its two values.
+            middle = edges[0] / 2 + edges[1] / 2
+            edges = np.array([-np.inf, middle, np.inf])
+        else:
+            edges[0], edges[-1] = -np.inf, np.inf
+        train_pct = np.histogram(expected, edges)[0] / len(expected)
+        new_pct = np.histogram(actual, edges)[0] / len(actual)
     train_pct = np.clip(train_pct, 1e-6, None)
     new_pct = np.clip(new_pct, 1e-6, None)
     return float(np.sum((new_pct - train_pct) * np.log(new_pct / train_pct)))
+
+
+def mae_by_locality(later, predictions, target, levels):
+    """Report v1 error for every required locality, or flag missing coverage."""
+    if len(predictions) != len(later):
+        raise ValueError("Prediction count does not match later.csv")
+    errors = np.abs(later[target].to_numpy() - np.asarray(predictions))
+    result = {}
+    for locality in levels:
+        mask = later["locality"].to_numpy() == locality
+        if not mask.any():
+            raise ValueError(f"No later.csv rows for locality {locality!r}")
+        result[locality] = round(float(errors[mask].mean()), 4)
+    return result
+
+
+def should_promote(mae_v1, mae_v2, min_improvement):
+    """Require the requested relative MAE improvement on the check set."""
+    return mae_v1 > 0 and mae_v2 <= (1 - min_improvement) * mae_v1
 
 
 # Registry helpers ------------------------------------------------------------
@@ -101,9 +137,8 @@ def main():
     print("  most drifted:", most_drifted)
 
     # (b) v1's MAE on later.csv for each locality
-    errors = (later[target] - v1.predict(later[features])).abs()
-    mae_by_group = {g: round(float(errors[later["locality"] == g].mean()), 4)
-                    for g in p["category_levels"]["locality"]}
+    mae_by_group = mae_by_locality(later, v1.predict(later[features]), target,
+                                   p["category_levels"]["locality"])
     worst_group = max(mae_by_group, key=mae_by_group.get)
     print("v1 MAE by locality:", mae_by_group)
     print("  worst served:", worst_group)
@@ -132,13 +167,14 @@ def main():
     # (d) the client's rule: promote only if v2 is at least 5% better
     v2_version = int(mlflow.register_model(v2_result["model_uri"], name).version)
     client.set_model_version_tag(name, v2_version, "run_id", v2_result["run_id"])
-    promote = mae_v2 <= (1 - m["promote_min_improvement"]) * mae_v1
+    promote = should_promote(mae_v1, mae_v2, m["promote_min_improvement"])
     if promote:
         client.set_registered_model_alias(name, p["champion_alias"], v2_version)
         save_model(v2, p)                       # the API now serves v2
     decision = "promote" if promote else "keep"
     champion_version = int(client.get_model_version_by_alias(name, p["champion_alias"]).version)
-    print(f"v2 is {(mae_v1 - mae_v2) / mae_v1:.1%} better than v1 -> {decision} "
+    improvement = (mae_v1 - mae_v2) / mae_v1 if mae_v1 else 0.0
+    print(f"v2 is {improvement:.1%} better than v1 -> {decision} "
           f"(champion = version {champion_version})")
 
     # (e) final prediction with whichever model is @champion now
