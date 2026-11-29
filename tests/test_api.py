@@ -57,6 +57,13 @@ def test_health(client):
     assert response.json()["status"] == "ok"
 
 
+def test_health_rejects_missing_model(client, monkeypatch, tmp_path):
+    monkeypatch.setattr("app.main.MODEL_PATH", tmp_path / "missing.joblib")
+    response = client.get("/health")
+    assert response.status_code == 503
+    assert response.json() == {"detail": "model file unavailable"}
+
+
 def test_predict_valid_request(client, fake_model):
     response = client.post("/predict", json=VALID)
     assert response.status_code == 200

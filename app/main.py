@@ -15,7 +15,7 @@ from typing import Literal
 
 import joblib
 import pandas as pd
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.logging_config import get_logger
@@ -66,7 +66,9 @@ def get_model():
 @app.get("/health")
 def health():
     """Used by the Kubernetes readiness and liveness probes."""
-    return {"status": "ok", "model_file_present": MODEL_PATH.exists()}
+    if not MODEL_PATH.is_file():
+        raise HTTPException(status_code=503, detail="model file unavailable")
+    return {"status": "ok", "model_file_present": True}
 
 
 @app.post("/predict", response_model=PredictResponse)
