@@ -22,13 +22,12 @@ RUN pip install --no-cache-dir --default-timeout=120 --retries 10 -r requirement
 RUN useradd -u 10001 -r -s /bin/sh appuser
 
 # 2. Then copy the code and the champion model
-COPY --chown=10001:10001 app/ app/
-COPY --chown=10001:10001 models/model.joblib models/model.joblib
+COPY app/ app/
+COPY models/model.joblib models/model.joblib
 
 EXPOSE 8000
 
-HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --retries=3 \
-    CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).status==200 else 1)"
+HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --retries=3 CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).status==200 else 1)"
 
 USER 10001
 
